@@ -96,9 +96,21 @@ main{max-width:640px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-lef
 .year button.on{color:var(--ink);font-weight:600}
 .year button.on .tr{outline:2px solid var(--ink);outline-offset:1px}
 .note{color:var(--mute);font-size:13px;margin:6px 0 0}
+.cd>summary,.sd>summary{list-style:none;cursor:pointer}
+.cd>summary::-webkit-details-marker,.sd>summary::-webkit-details-marker{display:none}
+.cd>summary{min-height:44px}
+.cd[open]>summary{font-weight:600}
+.sd{margin-left:12px}
+.sd>summary{display:flex;justify-content:space-between;gap:12px;align-items:center;min-height:44px;padding:6px 4px;border-bottom:1px solid var(--rule);font-size:15px}
+.sd>summary span:first-child::before{content:"▸ ";color:var(--mute)}
+.sd[open]>summary span:first-child::before{content:"▾ "}
+.sd small{color:var(--mute);font-size:12px;margin-left:4px}
+.sd .row{padding-left:20px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--rule);background:var(--card);font-size:14px}
 </style>
   <div id="lists"></div>
-  <div id="catsW"><h2>Dépenses par catégorie</h2><div id="cats"></div></div>
+  <div id="catsW"><h2>Dépenses par catégorie</h2><p class="note" style="margin:-6px 0 8px">Touche une catégorie pour voir ses sous-dossiers.</p><div id="cats"></div></div>
   <h2 id="yrT">Reste mois par mois</h2>
   <div class="year" id="year"></div>
   <p class="note">Touche un mois pour l'ouvrir. En rouge : mois où tu dépenses et épargnes plus que tes recettes.</p>
@@ -198,6 +210,7 @@ const mI=s=>{const[y,m]=s.split('-').map(Number);return y*12+m-1};
 const mS=i=>Math.floor(i/12)+'-'+pad(i%12+1);
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
+const openK=new Set();
 let S={items:[],pots:[]},cur=mI(TODAY),view='mois',draft=null,mode='local',col={};
 const LS='budget.v1';
 try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j&&Array.isArray(j.items)){S.items=j.items;S.pots=j.pots||[]}}catch(e){}
@@ -247,7 +260,7 @@ function rowHtml(it){
   const sub=it.kind==='save'?potName(it.pot)+(it.withdraw?' · retrait':''):it.cat;
   const cls={in:'in',out:'out',save:'sv'}[it.kind];
   const sign=it.kind==='in'?'+':it.kind==='out'?'−':(it.withdraw?'+':'−');
-  return `<button class="row" data-id="${esc(it.id)}"><span class="l"><b>${esc(it.label||sub)}</b><small>${meta} · ${esc(sub)}</small></span><span class="a num ${cls}">${sign} ${esc(eur(it.amount))}</span></button>`;
+  return `<button class="row" data-id="${esc(it.id)}"><span class="l"><b>${esc(it.label||sub)}</b><small>${it.note?esc(it.note)+' · ':''}${meta} · ${esc(sub)}</small></span><span class="a num ${cls}">${sign} ${esc(eur(it.amount))}</span></button>`;
 }
 function renderMonth(){
   const d=monthData(cur);
@@ -267,10 +280,11 @@ function renderMonth(){
       const tot=l.reduce((a,i)=>a+sAmt(i),0);
       return `<div class="grp"><h2>${g.t}<span class="num">${esc(eur(tot))}</span></h2>${l.map(rowHtml).join('')}</div>`}).join('');
   }
-  const cats={};d.list.filter(i=>i.kind==='out').forEach(i=>cats[i.cat]=(cats[i.cat]||0)+i.amount);
-  const ce=Object.entries(cats).sort((a,b)=>b[1]-a[1]);
+  const cats={};d.list.filter(i=>i.kind==='out').forEach(i=>{const c=cats[i.cat]||(cats[i.cat]={t:0,sub:{}});c.t+=i.amount;
+    const n=(i.label||'').trim()||'Sans sous-dossier',k=n.toLowerCase(),s=c.sub[k]||(c.sub[k]={n,t:0,items:[]});s.t+=i.amount;s.items.push(i)});
+  const ce=Object.entries(cats).sort((a,b)=>b[1].t-a[1].t);
   $('#catsW').hidden=!ce.length;
-  $('#cats').innerHTML=ce.map(([c,v])=>`<div class="cat"><span>${esc(c)}</span><span class="t"><i style="width:${v/ce[0][1]*100}%"></i></span><span class="num">${esc(eur(v))}</span></div>`).join('');
+  $('#cats').innerHTML=ce.map(([c,v])=>`<details class="cd" data-k="${esc(c)}" ${openK.has(c)?'open':''}><summary class="cat"><span>${esc(c)}</span><span class="t"><i style="width:${v.t/ce[0][1].t*100}%"></i></span><span class="num">${esc(eur(v.t))}</span></summary>${Object.values(v.sub).sort((a,b)=>b.t-a.t).map(s=>{const k=c+'/'+s.n.toLowerCase();return `<details class="sd" data-k="${esc(k)}" ${openK.has(k)?'open':''}><summary><span>${esc(s.n)}<small>${s.items.length} ligne${s.items.length>1?'s':''}</small></span><span class="num">${esc(eur(s.t))}</span></summary>${s.items.sort((a,b)=>a.date<b.date?1:-1).map(rowHtml).join('')}</details>`}).join('')}</details>`).join('');
   const y=Math.floor(cur/12),vals=[...Array(12)].map((_,k)=>monthData(y*12+k).left),mx=Math.max(1,...vals.map(Math.abs));
   $('#yrT').textContent='Reste mois par mois · '+y;
   $('#year').innerHTML=vals.map((v,k)=>`<button data-m="${y*12+k}" class="${y*12+k===cur?'on':''}" aria-label="${MOIS[k]} : ${esc(eur(v))}"><span class="tr"><i class="${v<0?'n':''}" style="height:${Math.abs(v)/mx*100}%"></i></span>${MOIS[k][0].toUpperCase()}</button>`).join('');
@@ -329,6 +343,7 @@ function collect(){
   const v=id=>{const el=$('#'+id);return el?el.value:undefined};
   if($('#fAmt'))draft.amount=v('fAmt');
   if($('#fLab'))draft.label=v('fLab').trim();
+  if($('#fNote'))draft.note=v('fNote').trim();
   if($('#fCat'))draft.cat=v('fCat');
   if($('#fPot'))draft.pot=v('fPot');
   if($('#fNewPot'))draft.newPot=v('fNewPot').trim();
@@ -336,6 +351,9 @@ function collect(){
   if($('#fEvery'))draft.every=+v('fEvery');
   if($('#fEnd'))draft.end=v('fEnd');
 }
+function known(kind,key){const m=new Map();
+  S.items.filter(i=>i.kind===kind&&(kind==='save'?i.pot===key:i.cat===key)&&(i.label||'').trim()).forEach(i=>{const l=i.label.trim(),k=l.toLowerCase(),e=m.get(k)||{l,n:0};e.n++;m.set(k,e)});
+  return[...m.values()].sort((a,b)=>b.n-a.n).map(e=>e.l)}
 function seg(name,opts,val){return `<div class="seg" role="group">${opts.map(([k,t])=>`<button type="button" data-${name}="${k}" class="${String(val)===String(k)?'on':''}">${t}</button>`).join('')}</div>`}
 function drawItem(){
   const d=draft,cats=CATS[d.kind]||[];
@@ -346,17 +364,19 @@ function drawItem(){
   ${seg('freq',[['once','Ponctuelle'],['fixed','Fixe (récurrente)']],d.freq)}
   ${d.kind==='save'?seg('wd',[['0','Versement'],['1','Retrait']],d.withdraw?1:0):''}
   <label class="f">Montant (€)<input id="fAmt" class="amt" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${esc(d.amount)}"></label>
-  <label class="f">Libellé<input id="fLab" maxlength="60" placeholder="${d.kind==='in'?'Ex. Salaire Acme':d.kind==='out'?'Ex. Loyer, courses Carrefour':'Ex. Virement mensuel'}" value="${esc(d.label)}"></label>
   ${d.kind==='save'
     ?`<label class="f">Compte épargne<select id="fPot">${potOpts}</select></label>${d.pot==='__new'||!S.pots.length?`<label class="f">Nom du nouveau compte<input id="fNewPot" maxlength="40" placeholder="Ex. Livret A" value="${esc(d.newPot||'')}"></label>`:''}`
     :`<label class="f">Catégorie<select id="fCat">${cats.map(c=>`<option ${c===d.cat?'selected':''}>${c}</option>`).join('')}</select></label>`}
+  <label class="f">${d.kind==='save'?'Libellé':'Sous-dossier'}<input id="fLab" maxlength="60" autocomplete="off" placeholder="${d.kind==='in'?'Ex. Employeur Acme':d.kind==='out'?'Ex. Carrefour, Netflix, EDF':'Ex. Virement mensuel'}" value="${esc(d.label)}"></label>
+  ${(()=>{const k=known(d.kind,d.kind==='save'?d.pot:d.cat).slice(0,10);return k.length?`<div class="chips">${k.map(l=>`<button type="button" class="chip" data-lab="${esc(l)}">${esc(l)}</button>`).join('')}</div>`:''})()}
+  <label class="f">Précision (facultatif)<input id="fNote" maxlength="80" autocomplete="off" placeholder="Ex. Course du midi" value="${esc(d.note||'')}"></label>
   ${d.freq==='once'
     ?`<label class="f">Date<input id="fDate" type="date" value="${esc(d.date)}"></label>`
     :`<div class="two"><label class="f">Première fois le<input id="fDate" type="date" value="${esc(d.date)}"></label><label class="f">Fréquence<select id="fEvery">${Object.entries(EVERY).map(([k,t])=>`<option value="${k}" ${+k===+d.every?'selected':''}>${t[0].toUpperCase()+t.slice(1)}</option>`).join('')}</select></label></div>
      <label class="f">Dernier mois (laisser vide si sans fin)<input id="fEnd" type="month" value="${esc(d.end||'')}"></label>`}
   <p class="err" id="fErr"></p>
   <div class="acts"><button type="submit" class="btn pri" style="flex:1">Enregistrer</button>${d.isNew?'':`<button type="button" class="btn dan" id="fDel">${d.confirm?'Confirmer la suppression':'Supprimer'}</button>`}</div>
-  ${!d.isNew&&d.freq==='fixed'?`<div class="acts"><button type="button" class="btn" id="fStop">Arrêter après ${MOIS[cur%12]}</button></div>`:''}`;
+  ${!d.isNew&&d.freq==='fixed'&&occ(d,cur)?`<div class="acts"><button type="button" class="btn dan" id="fStop" style="flex:1">${d.stopArm?`Confirmer : retirer dès ${MOIS[cur%12]} ${Math.floor(cur/12)}`:(d.kind==='out'?'Se désabonner':'Arrêter')+` à partir de ${MOIS[cur%12]}`}</button></div><p class="note">La ligne disparaît de ${MOIS[cur%12]} et de tous les mois suivants. Les mois passés ne changent pas.</p>`:''}`;
   sheet.onsubmit=saveItem;
   sheet.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{collect();d.kind=b.dataset.kind;drawItem()});
   sheet.querySelectorAll('[data-freq]').forEach(b=>b.onclick=()=>{collect();d.freq=b.dataset.freq;drawItem()});
@@ -364,7 +384,12 @@ function drawItem(){
   $('#fClose').onclick=closeSheet;
   const ps=$('#fPot');if(ps)ps.onchange=()=>{collect();drawItem()};
   const db_=$('#fDel');if(db_)db_.onclick=()=>{if(!d.confirm){collect();d.confirm=true;drawItem();return}del('items',d.id);closeSheet();toast('Supprimé')};
-  const st=$('#fStop');if(st)st.onclick=()=>{collect();d.end=mS(cur);saveItem()};
+  const st=$('#fStop');if(st)st.onclick=()=>{collect();if(!d.stopArm){d.stopArm=true;drawItem();return}
+    const lbl=MOIS[cur%12]+' '+Math.floor(cur/12);
+    if(cur<=mI(d.date.slice(0,7))){del('items',d.id);closeSheet();toast('Retiré à partir de '+lbl);return}
+    $('#fEnd').value=mS(cur-1);saveItem();toast((d.kind==='out'?'Désabonné':'Arrêté')+' à partir de '+lbl)};
+  sheet.querySelectorAll('[data-lab]').forEach(b=>b.onclick=()=>{$('#fLab').value=b.dataset.lab;$('#fNote').focus()});
+  const fc=$('#fCat');if(fc)fc.onchange=()=>{collect();drawItem()};
 }
 function saveItem(e){
   if(e)e.preventDefault();collect();const d=draft,err=$('#fErr');
@@ -377,7 +402,8 @@ function saveItem(e){
     if(!d.newPot){err.textContent='Donne un nom au compte épargne.';return}
     const p={id:newId(),name:d.newPot,initial:0,goal:0};put('pots',p);pot=p.id;
   }
-  const it={id:d.id,kind:d.kind,freq:d.freq,amount,label:d.label,date:d.date,every:d.freq==='fixed'?(d.every||1):1,end:d.freq==='fixed'?(d.end||''):''};
+  const same=d.label&&S.items.find(i=>i.id!==d.id&&i.kind===d.kind&&(i.label||'').trim().toLowerCase()===d.label.toLowerCase());
+  const it={id:d.id,kind:d.kind,freq:d.freq,amount,label:same?same.label.trim():d.label,note:d.note||'',date:d.date,every:d.freq==='fixed'?(d.every||1):1,end:d.freq==='fixed'?(d.end||''):''};
   if(d.kind==='save'){it.pot=pot;it.withdraw=!!d.withdraw}else it.cat=d.cat;
   put('items',it);closeSheet();toast(d.isNew?'Ajouté':'Modifié');
 }
@@ -409,6 +435,8 @@ $('#prev').onclick=()=>{cur--;render()};$('#next').onclick=()=>{cur++;render()};
 document.querySelectorAll('.tabs [data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;render();scrollTo(0,0)});
 $('#fab').onclick=()=>view==='ep'?openItem(null,'save'):openItem(null,'out');
 $('#lists').onclick=e=>{const r=e.target.closest('[data-id]');if(r)openItem(S.items.find(i=>i.id===r.dataset.id));const q=e.target.closest('[data-q]');if(q)openItem(null,q.dataset.q)};
+$('#cats').onclick=e=>{const r=e.target.closest('[data-id]');if(r)openItem(S.items.find(i=>i.id===r.dataset.id))};
+$('#cats').addEventListener('toggle',e=>{const k=e.target.dataset&&e.target.dataset.k;if(k!=null){e.target.open?openK.add(k):openK.delete(k)}},true);
 $('#year').onclick=e=>{const b=e.target.closest('[data-m]');if(b){cur=+b.dataset.m;render()}};
 $('#pots').onclick=e=>{const b=e.target.closest('[data-pot]');if(b)openPot(S.pots.find(p=>p.id===b.dataset.pot))};
 $('#addPot').onclick=()=>openPot(null);
