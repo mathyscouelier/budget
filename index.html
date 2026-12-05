@@ -116,7 +116,8 @@ main{max-width:640px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-lef
 </style>
 <section id="v-ep" hidden>
   <p class="k" style="margin:4px 0 0;color:var(--mute)">Total épargné à ce jour</p>
-  <p class="big num" id="epTot" style="color:var(--sv)">0 €</p>
+  <p class="big num" id="epTot" style="color:var(--sv);margin-bottom:4px">0 €</p>
+  <p class="note" id="epInt" style="margin:0 0 8px"></p>
   <div id="pots"></div>
   <div class="acts">
     <button class="btn pri" id="addPot">Nouveau compte épargne</button>
@@ -277,11 +278,14 @@ function renderMonth(){
 function renderEp(){
   const m=mI(TODAY);
   $('#epTot').textContent=eur(S.pots.reduce((a,p)=>a+potBal(p),0));
+  const yi=S.pots.reduce((a,p)=>a+(p.rate>0?Math.max(0,potBal(p))*p.rate/100:0),0);
+  $('#epInt').textContent=yi>0?'Intérêts estimés sur un an au solde actuel : '+eur(yi):'';
   if(!S.pots.length){$('#pots').innerHTML=`<div class="empty"><p>Crée un compte épargne (Livret A, PEL, projet vacances…) pour suivre son solde et son objectif.</p></div>`;return}
   $('#pots').innerHTML=S.pots.map(p=>{
     const b=potBal(p),monthly=S.items.filter(i=>i.kind==='save'&&i.pot===p.id&&i.freq!=='once'&&occ(i,m)).reduce((a,i)=>a+sAmt(i),0);
     const g=p.goal>0?`<div class="t"><i style="width:${Math.min(100,Math.max(0,b/p.goal*100))}%"></i></div><small>${Math.round(b/p.goal*100)} % de l'objectif de ${esc(eur(p.goal))}${p.goal>b&&monthly>0?` · encore ${Math.ceil((p.goal-b)/monthly)} mois au rythme actuel`:''}</small><br>`:'';
-    return `<button class="pot" data-pot="${esc(p.id)}"><span class="h"><b>${esc(p.name)}</b><span class="v num">${esc(eur(b))}</span></span>${g}<small>${monthly?`Versement fixe ce mois : ${esc(eur(monthly))}`:'Aucun versement fixe ce mois'}</small></button>`;
+    const rt=p.rate>0?`<small>Taux ${esc(String(p.rate).replace('.',','))} % · environ ${esc(eur(Math.max(0,b)*p.rate/100))} d'intérêts par an</small><br>`:'';
+    return `<button class="pot" data-pot="${esc(p.id)}"><span class="h"><b>${esc(p.name)}</b><span class="v num">${esc(eur(b))}</span></span>${g}${rt}<small>${monthly?`Versement fixe ce mois : ${esc(eur(monthly))}`:'Aucun versement fixe ce mois'}</small></button>`;
   }).join('');
 }
 function renderSet(){
@@ -317,8 +321,8 @@ function openSheet(){scrim.hidden=false;document.body.style.overflow='hidden'}
 function closeSheet(){scrim.hidden=true;document.body.style.overflow='';render()}
 scrim.addEventListener('click',e=>{if(e.target===scrim)closeSheet()});
 function defDate(){return cur===mI(TODAY)?TODAY:mS(cur)+'-01'}
-function openItem(it,kind,pot){
-  draft=it?{...it,amount:String(it.amount).replace('.',',')}:{id:newId(),kind:kind||'out',freq:'once',date:defDate(),every:1,end:'',label:'',amount:'',cat:'',pot:pot||(S.pots[0]||{}).id||'',withdraw:false,isNew:true};
+function openItem(it,kind,pot,pre){
+  draft=it?{...it,amount:String(it.amount).replace('.',',')}:{id:newId(),kind:kind||'out',freq:'once',date:defDate(),every:1,end:'',label:'',amount:'',cat:'',pot:pot||(S.pots[0]||{}).id||'',withdraw:false,isNew:true,...(pre||{})};
   draft.confirm=false;drawItem();openSheet();setTimeout(()=>{const a=$('#fAmt');if(a&&draft.isNew)a.focus()},260);
 }
 function collect(){
@@ -378,22 +382,25 @@ function saveItem(e){
   put('items',it);closeSheet();toast(d.isNew?'Ajouté':'Modifié');
 }
 function openPot(p){
-  const d=p?{...p}:{id:newId(),name:'',initial:0,goal:0,isNew:true};let confirm=false;
+  const d=p?{...p}:{id:newId(),name:'',initial:0,goal:0,rate:0,isNew:true};let confirm=false;
   const draw=()=>{sheet.innerHTML=`<div class="hd"><h2>${d.isNew?'Nouveau compte':'Compte épargne'}</h2><button type="button" class="btn" id="pClose">Annuler</button></div>
   <label class="f">Nom<input id="pName" maxlength="40" placeholder="Ex. Livret A" value="${esc(d.name)}"></label>
   <div class="two"><label class="f">Solde de départ (€)<input id="pInit" inputmode="decimal" value="${d.initial?esc(String(d.initial).replace('.',',')):''}" placeholder="0,00"></label>
   <label class="f">Objectif (€, facultatif)<input id="pGoal" inputmode="decimal" value="${d.goal?esc(String(d.goal).replace('.',',')):''}" placeholder="—"></label></div>
+  <label class="f">Taux annuel (%, facultatif)<input id="pRate" inputmode="decimal" value="${d.rate?esc(String(d.rate).replace('.',',')):''}" placeholder="Ex. 2,4"></label>
+  <p class="note">Le taux sert à estimer tes intérêts. Ils ne sont pas ajoutés au solde tant que tu ne les enregistres pas.</p>
   <p class="err" id="pErr"></p>
   <div class="acts"><button type="submit" class="btn pri" style="flex:1">Enregistrer</button>${d.isNew?'':`<button type="button" class="btn dan" id="pDel">${confirm?'Confirmer : supprime aussi ses versements':'Supprimer'}</button>`}</div>
-  ${d.isNew?'':`<div class="acts"><button type="button" class="btn" id="pAdd">Ajouter un versement ou retrait</button></div>`}`;
+  ${d.isNew?'':`<div class="acts"><button type="button" class="btn" id="pAdd">Ajouter un versement ou retrait</button>${d.rate>0?'<button type="button" class="btn" id="pInt">Enregistrer les intérêts reçus</button>':''}</div>`}`;
   $('#pClose').onclick=closeSheet;
   const n=v=>{const x=parseFloat(String(v).replace(/\s/g,'').replace(',','.'));return isFinite(x)?Math.round(x*100)/100:0};
-  const grab=()=>{d.name=$('#pName').value.trim();d.initial=n($('#pInit').value);d.goal=n($('#pGoal').value)};
+  const grab=()=>{d.name=$('#pName').value.trim();d.initial=n($('#pInit').value);d.goal=n($('#pGoal').value);d.rate=n($('#pRate').value)};
   sheet.onsubmit=e=>{e.preventDefault();grab();if(!d.name){$('#pErr').textContent='Donne un nom au compte.';return}
     const{isNew,...o}=d;put('pots',o);closeSheet();toast('Enregistré')};
   const pd=$('#pDel');if(pd)pd.onclick=()=>{if(!confirm){grab();confirm=true;draw();return}
     S.items.filter(i=>i.pot===d.id).forEach(i=>del('items',i.id));del('pots',d.id);closeSheet();toast('Compte supprimé')};
   const pa=$('#pAdd');if(pa)pa.onclick=()=>openItem(null,'save',d.id);
+  const pi=$('#pInt');if(pi)pi.onclick=()=>openItem(null,'save',d.id,{label:'Intérêts',date:TODAY,amount:String(Math.round(Math.max(0,potBal(d))*d.rate)/100).replace('.',',')});
   };draw();openSheet();
 }
 
