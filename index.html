@@ -537,16 +537,7 @@ $('#today').onclick=()=>{cur=mI(TODAY);render()};
    if(Math.abs(dx)>70&&Math.abs(dy)<45&&scrim.hidden){cur+=dx<0?1:-1;render()}},{passive:true})}
 $('#prev').onclick=()=>{cur--;render()};$('#next').onclick=()=>{cur++;render()};
 document.querySelectorAll('.tabs [data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;render();scrollTo(0,0)});
-$('#fab').onclick=()=>view==='ep'?openItem(null,'save'):openChooser();
-function openChooser(){
-  sheet.innerHTML=`<div class="hd"><h2>Que veux-tu ajouter ?</h2><button type="button" class="btn" id="cClose">Annuler</button></div>
-  <div class="choose">
-  <button type="button" class="ch out" data-c="out"><b>Une dépense</b><small>Loyer, courses, abonnement, facture…</small></button>
-  <button type="button" class="ch in" data-c="in"><b>Une recette</b><small>Salaire, aide, remboursement…</small></button>
-  <button type="button" class="ch sv" data-c="save"><b>De l’épargne</b><small>Un versement ou un retrait sur un livret</small></button></div>`;
-  sheet.onsubmit=e=>e.preventDefault();$('#cClose').onclick=closeSheet;
-  sheet.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>openItem(null,b.dataset.c));openSheet();
-}
+$('#fab').onclick=()=>view==='ep'?openItem(null,'save'):openItem(null,'out');
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{
   const keys={in:['in'],out:['fixed','once'],save:['save']}[b.dataset.go];
   keys.forEach(k=>openG.add(k));try{localStorage.setItem('budget.open',JSON.stringify([...openG]))}catch(e){}
