@@ -196,6 +196,26 @@ input.amt{font-family:var(--serif);font-size:28px!important;min-height:60px!impo
 .err{color:var(--out);font-size:14px;margin:10px 0 0;min-height:1em}
 .toast{display:flex;align-items:center;gap:14px;position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:20;max-width:90vw}
 .toast button{border:0;background:none;color:inherit;font-weight:700;text-decoration:underline;min-height:36px;padding:0}
+
+/* import de relevé */
+.impbar{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.ihead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 10px;margin-top:14px;font-size:14px;color:var(--mute)}
+.ihead .lnk{margin:0;min-height:36px;white-space:nowrap}.ihead .a{white-space:nowrap}
+.ilist{margin-top:6px}
+.irow{display:flex;gap:10px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.irow.off .ibody{opacity:.45}
+.ick{flex:none;display:grid;place-items:center;width:32px;min-height:44px}
+.ick input{width:22px;height:22px;accent-color:var(--in)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.ibody{flex:1;display:grid;gap:6px}
+.itop{display:flex;align-items:center;gap:10px}
+.itop .a{white-space:nowrap;font-weight:500}
+.ilab{flex:1;min-height:40px;padding:0 10px;border:1px solid var(--rule);border-radius:10px;background:var(--bg);font-size:16px;font-weight:500}
+.imid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.imid select{min-height:40px;padding:0 30px 0 10px;border:1px solid var(--rule);border-radius:10px;background:var(--bg);font-size:15px;-webkit-appearance:none;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);background-position:calc(100% - 16px) 50%,calc(100% - 11px) 50%;background-size:5px 5px;background-repeat:no-repeat}
+.ibody small{color:var(--mute);font-size:12px;overflow-wrap:anywhere}
+.ibody small.warn{color:var(--amber);font-weight:500}
+.ibody small.ok{color:var(--sv);font-weight:500}
 </style>
 </head>
 <body>
@@ -224,6 +244,9 @@ input.amt{font-family:var(--serif);font-size:28px!important;min-height:60px!impo
   <div class="leg"><span style="--c:var(--out)">Dépenses plus fortes que les recettes</span><span style="--c:var(--ok)">Épargne plus forte que les dépenses</span><span style="--c:var(--mid)">Entre les deux</span></div>
   <p class="note">Touche un mois pour l’ouvrir, ou glisse ton doigt vers la gauche ou la droite pour changer de mois.</p></div></details>
   <p class="note fold-hint">Touche un bandeau de couleur pour l’ouvrir ou le fermer. L’app se souvient de ton choix.</p>
+  <div class="impbar"><button class="btn" data-imp>Importer un relevé de ma banque</button></div>
+  <p class="note">Fichier exporté depuis le site de ta banque (CSV, OFX ou Excel). Seules les opérations du mois choisi sont ajoutées.</p>
+  <input type="file" id="impFile" accept=".csv,.ofx,.qfx,.xls,.xlsx,.txt,text/csv" hidden>
 </section>
 
 <section id="v-ep" hidden aria-label="Épargne">
@@ -241,6 +264,8 @@ input.amt{font-family:var(--serif);font-size:28px!important;min-height:60px!impo
 <section id="v-set" hidden aria-label="Réglages">
   <div class="box"><p><span class="dot" id="stDot"></span><span id="stTxt">Chargement…</span></p>
   <p class="note">Si tu supprimes l’icône de l’écran d’accueil, les données sont effacées avec.</p></div>
+  <div class="box"><h2>Relevé bancaire</h2><p>Ajoute les opérations d’un relevé exporté depuis ta banque.</p>
+    <div class="acts"><button class="btn pri" data-imp>Importer un relevé</button><button class="btn dan" id="unimp">Supprimer les opérations importées du mois affiché</button></div></div>
   <div class="box"><h2>Sauvegarde</h2><p>Copie toutes tes données pour les garder ailleurs.</p>
     <button class="btn" id="copy">Copier mes données</button></div>
   <div class="box"><h2>Restaurer</h2><p>Colle une sauvegarde. Elle remplacera les données actuelles.</p>
@@ -336,7 +361,7 @@ function render(){
 function rowHtml(it){
   const dir=it.kind==='in'&&it.direct,payee=dir&&it.pays&&S.items.find(x=>x.id===it.pays),o=it.kind==='out'?OFF[it.id]||0:0;
   const meta=(dir?`<span class="tag dir">${payee?'Déduite de '+esc(payee.label||payee.cat):'Versée directement à un tiers'}</span>`:'')+(o?`<span class="tag dir">${esc(eur(it.amount))} − ${esc(eur(o))} payés par un tiers</span>`:'')+(it.freq==='once'
-    ?`<span class="tag">Ponctuel</span>${new Date(it.date+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}`
+    ?`<span class="tag">${it.imp?'Importé':'Ponctuel'}</span>${new Date(it.date+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}`
     :`<span class="tag">Fixe</span>${EVERY[it.every||1]}`);
   const sub=it.kind==='save'?potName(it.pot)+(it.withdraw?' · retrait':''):it.cat;
   const cls={in:'in',out:'out',save:'sv'}[it.kind];
@@ -501,6 +526,7 @@ function saveItem(e){
   }
   const same=d.label&&S.items.find(i=>i.id!==d.id&&i.kind===d.kind&&(i.label||'').trim().toLowerCase()===d.label.toLowerCase());
   const it={id:d.id,kind:d.kind,freq:d.freq,amount,label:same?same.label.trim():d.label,note:d.note||'',date:d.date,every:d.freq==='fixed'?(d.every||1):1,end:d.freq==='fixed'?(d.end||''):''};
+  if(d.imp)it.imp=d.imp;
   if(d.kind==='save'){it.pot=pot;it.withdraw=!!d.withdraw}else{it.cat=d.cat;if(d.kind==='in'&&d.direct){it.direct=true;it.pays=d.pays||''}}
   put('items',it);closeSheet();toast(d.isNew?'Ajouté':'Modifié');
 }
@@ -558,6 +584,213 @@ $('#doImp').onclick=async()=>{try{const j=JSON.parse($('#imp').value);if(!Array.
 let wipeArm=false;
 $('#wipe').onclick=async()=>{if(!wipeArm){wipeArm=true;$('#wipe').textContent='Confirmer : tout effacer définitivement';setTimeout(()=>{wipeArm=false;$('#wipe').textContent='Tout effacer'},5000);return}
   wipeArm=false;$('#wipe').textContent='Tout effacer';await replaceAll({items:[],pots:[]});toast('Tout a été effacé')};
+/* ---- import d'un relevé bancaire (CSV, OFX, Excel) ---- */
+const MERCH=[
+ [/carrefour|clomaza/i,'Carrefour','Alimentation'],[/leclerc/i,'E.Leclerc','Alimentation'],[/auchan/i,'Auchan','Alimentation'],[/\blidl\b/i,'Lidl','Alimentation'],
+ [/intermarch/i,'Intermarché','Alimentation'],[/super ?u\b|hyper ?u\b|\bmagasins? u\b/i,'Super U','Alimentation'],[/monoprix/i,'Monoprix','Alimentation'],[/franprix/i,'Franprix','Alimentation'],
+ [/\baldi\b/i,'Aldi','Alimentation'],[/picard/i,'Picard','Alimentation'],[/boulang|fournil|patisser/i,null,'Alimentation'],[/casino/i,'Casino','Alimentation'],
+ [/mcdo|mc donald/i,'McDonald’s','Loisirs'],[/burger king/i,'Burger King','Loisirs'],[/uber ?eats/i,'Uber Eats','Loisirs'],[/deliveroo/i,'Deliveroo','Loisirs'],
+ [/tacos|pizza|kebab|sushi|burger|restau|brasserie|bistro|\bbar\b|cafe\b/i,null,'Loisirs'],[/cinema|pathe|gaumont|ugc/i,null,'Loisirs'],
+ [/netflix/i,'Netflix','Abonnements'],[/spotify/i,'Spotify','Abonnements'],[/disney/i,'Disney+','Abonnements'],[/deezer/i,'Deezer','Abonnements'],[/canal\+|canal plus/i,'Canal+','Abonnements'],[/amazon prime/i,'Amazon Prime','Abonnements'],[/apple\.com|itunes/i,'Apple','Abonnements'],
+ [/amazon|amzn/i,'Amazon','Shopping'],[/fnac/i,'Fnac','Shopping'],[/decathlon/i,'Decathlon','Shopping'],[/ikea/i,'Ikea','Shopping'],[/zara/i,'Zara','Shopping'],[/\baction\b/i,'Action','Shopping'],
+ [/\bedf\b/i,'EDF','Énergie'],[/engie/i,'Engie','Énergie'],[/totalenergies|total energies/i,'TotalEnergies','Énergie'],
+ [/orange/i,'Orange','Télécom'],[/\bsfr\b/i,'SFR','Télécom'],[/free ?mobile|\bfree\b/i,'Free','Télécom'],[/bouygues/i,'Bouygues Telecom','Télécom'],[/sosh/i,'Sosh','Télécom'],
+ [/sncf/i,'SNCF','Transport'],[/\bratp\b/i,'RATP','Transport'],[/\btan\b|naolib/i,'Transports en commun','Transport'],[/\buber\b/i,'Uber','Transport'],[/esso|\bbp\b|shell|carburant|total\b/i,'Carburant','Transport'],[/autoroute|vinci|sanef|aprr/i,'Péage','Transport'],[/navigo/i,'Navigo','Transport'],
+ [/pharmacie/i,'Pharmacie','Santé'],[/doctolib|medecin|docteur/i,'Médecin','Santé'],[/mutuelle/i,'Mutuelle','Assurances'],[/assurance|macif|maif|matmut|axa|allianz|groupama/i,'Assurance','Assurances'],
+ [/espacil/i,'Espacil','Logement'],[/loyer|bailleur|habitat/i,null,'Logement'],[/impot|dgfip|tresor public/i,'Impôts','Impôts'],[/retrait|dab\b/i,'Retrait d’espèces','Autre'],[/cotis|frais|commission/i,'Frais bancaires','Autre'],
+];
+const MERCH_IN=[[/salaire|paie\b|remuneration/i,null,'Salaire'],[/\bcaf\b/i,'CAF','Allocations'],[/allocation|\bapl\b/i,null,'Allocations'],[/cpam|ameli/i,'Assurance maladie','Remboursement'],[/remboursement|rembt/i,null,'Remboursement'],[/prime/i,null,'Prime']];
+function titleCase(s){return s.toLowerCase().replace(/(^|[\s\-'’(])([a-zà-ÿ])/g,(m,a,b)=>a+b.toUpperCase())}
+function cleanLabel(raw){
+  let s=String(raw||'').replace(/\s+/g,' ').trim();
+  const tail=s.match(/\d{2}\/\d{2}\s+-\s+(.+)$/);   // format Crédit Agricole : « ... 03/12 - Las Tacos »
+  if(tail)s=tail[1];
+  s=s.replace(/^(paiement par carte|paiement cb|achat cb|carte\s*x?\d*|cb\*?|prlv sepa|prelevement( sepa)?|prelevmnt|vir(ement)?( sepa)?( en votre faveur| recu| emis| permanent| inst(antane)?)?( de| a| pour| en faveur de)?|retrait( dab| au distributeur)?|avoir( carte)?|remise( cheque)?)\b\s*/i,'');
+  s=s.replace(/\bx\d{4}\b/gi,'').replace(/\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/g,'').replace(/\b[\w]*\d{5,}[\w]*\b/g,'').replace(/[*#]+/g,' ');
+  s=s.replace(/\b(sas|sarl|sa|eurl|sci|d'.*)$/gi,'').replace(/\b(sas|sarl|sa|eurl)\b/gi,'').replace(/\s{2,}/g,' ').trim();
+  const w=s.split(' ').filter(Boolean).slice(0,3).join(' ');
+  return w?titleCase(w):'Opération';
+}
+function guess(raw,kind){
+  const known=S.items.filter(i=>i.kind===kind&&i.label);
+  const cl=cleanLabel(raw).toLowerCase();
+  const hit=known.find(i=>i.label.trim().toLowerCase()===cl);
+  if(hit)return{label:hit.label.trim(),cat:hit.cat};
+  const m=(kind==='in'?MERCH_IN:MERCH).find(([re])=>re.test(raw));
+  return{label:m&&m[1]?m[1]:cleanLabel(raw),cat:m?m[2]:'Autre'};
+}
+function num(v){if(typeof v==='number')return v;const s=String(v||'').replace(/[\s  €]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.');const n=parseFloat(s);return isFinite(n)?n:NaN}
+function toDate(v){
+  if(v instanceof Date&&!isNaN(v))return v.getFullYear()+'-'+pad(v.getMonth()+1)+'-'+pad(v.getDate());
+  const s=String(v||'').trim();let m;
+  if(m=s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})$/)){const y=m[3].length===2?'20'+m[3]:m[3];return y+'-'+pad(+m[2])+'-'+pad(+m[1])}
+  if(m=s.match(/^(\d{4})-?(\d{2})-?(\d{2})/))return m[1]+'-'+m[2]+'-'+m[3];
+  return null;
+}
+function parseCSV(text){
+  const head=text.split('\n').slice(0,60).join('\n');
+  const sep=(head.match(/;/g)||[]).length>=(head.match(/,/g)||[]).length?';':',';
+  const rows=[];let row=[],f='',q=false;
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;else if(c===sep){row.push(f);f=''}else if(c==='\n'){row.push(f);rows.push(row);row=[];f=''}else if(c!=='\r')f+=c}
+  if(f||row.length){row.push(f);rows.push(row)}
+  return rows;
+}
+/* Lit un tableau, même s'il contient plusieurs comptes les uns sous les autres (export Crédit Agricole). */
+function fromTable(rows){
+  const norm=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').trim();
+  const out=[],accts=[];let ci=null,acct=null,holder='';
+  for(const r of rows){
+    const cells=r.map(norm),first=String(r[0]??'').replace(/\s+/g,' ').trim();
+    if(/^(m\.|mme|mlle|m|mr|madame|monsieur)\s+\S/i.test(first)&&r.filter(c=>String(c).trim()).length===1){holder=first.replace(/^(m\.|mme|mlle|m|mr|madame|monsieur)\s+/i,'');continue}
+    const am=first.match(/^(.+?)\s+(?:carte\s+)?n[°o]\s*([\d\s]{6,})/i);
+    if(am&&!/^solde/i.test(first)){acct={name:am[1].trim(),no:am[2].replace(/\s/g,'')};accts.push(acct);ci=null;continue}
+    const sm=first.match(/^solde au\s+\S+\s+(-?[\d\s\u00a0\u202f.,]+)/i);if(sm&&acct){acct.bal=num(sm[1]);continue}
+    const d=cells.findIndex(c=>/^date/.test(c)),l=cells.findIndex(c=>/libelle|description|intitule|nature|label/.test(c));
+    if(d>=0&&l>=0){ci={d,l,deb:cells.findIndex(c=>/debit/.test(c)),cre:cells.findIndex(c=>/credit/.test(c)),amt:cells.findIndex(c=>/^montant|amount/.test(c))};
+      if(!acct){acct={name:'Compte',no:''};accts.push(acct)}continue}
+    if(!ci)continue;
+    const date=toDate(r[ci.d]);if(!date)continue;
+    let a=NaN;
+    if(ci.deb>=0||ci.cre>=0){const db=num(r[ci.deb]),cr=num(r[ci.cre]);if(isFinite(db)&&db!==0)a=-Math.abs(db);else if(isFinite(cr)&&cr!==0)a=Math.abs(cr)}
+    if(!isFinite(a)&&ci.amt>=0)a=num(r[ci.amt]);
+    if(!isFinite(a)||a===0)continue;
+    out.push({date,amount:a,raw:String(r[ci.l]||'').replace(/\s+/g,' ').trim(),acct});
+  }
+  return out.length?{ops:out,accts:accts.filter(a=>out.some(o=>o.acct===a)),allAccts:accts,holder}:null;
+}
+function parseOFX(t){
+  const out=[];const tag=(b,n)=>{const m=b.match(new RegExp('<'+n+'>([^<\\r\\n]*)','i'));return m?m[1].trim():''};
+  const acct={name:'Compte',no:''};
+  for(const b of t.split(/<STMTTRN>/i).slice(1)){
+    const date=toDate(tag(b,'DTPOSTED')),a=num(tag(b,'TRNAMT'));
+    if(date&&isFinite(a)&&a)out.push({date,amount:a,raw:[tag(b,'NAME'),tag(b,'MEMO')].filter(Boolean).join(' '),fit:tag(b,'FITID'),acct});
+  }
+  return out.length?{ops:out,accts:[acct],allAccts:[acct],holder:''}:null;
+}
+function decode(buf){try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){return new TextDecoder('windows-1252').decode(buf)}}
+function loadXLSX(){return new Promise((ok,ko)=>{if(window.XLSX)return ok(window.XLSX);const s=document.createElement('script');
+  s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>ok(window.XLSX);s.onerror=()=>ko(new Error('xlsx'));document.head.append(s)})}
+async function readStatement(file){
+  const buf=await file.arrayBuffer(),name=file.name.toLowerCase();
+  if(/\.xlsx?$/.test(name)){const X=await loadXLSX();const wb=X.read(buf,{type:'array',cellDates:true});
+    for(const n of wb.SheetNames){const r=fromTable(X.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''}));if(r)return r}return null}
+  const text=decode(buf);
+  if(/<OFX>|<STMTTRN>/i.test(text))return parseOFX(text);
+  return fromTable(parseCSV(text));
+}
+const impKey=o=>o.fit?'ofx:'+o.fit:o.date+'|'+o.amount.toFixed(2)+'|'+o.raw.toLowerCase().slice(0,60);
+const potTitle=n=>titleCase(n.replace(/\s+/g,' ').trim()).replace(/ (De|Du|Des|La|Le|Les|À|Et|D')(?=[\s’'A-Z])/g,m=>m.toLowerCase()).replace(/\bPel\b/,'PEL').replace(/\bLep\b/,'LEP').replace(/\bLdds\b/,'LDDS').replace(/\bCel\b/,'CEL');
+let IMP=null;
+function startImport(){const inp=$('#impFile');inp.value='';inp.click()}
+async function onFile(file){
+  if(!file)return;
+  let R;try{R=await readStatement(file)}catch(e){toast('Impossible de lire ce fichier');return}
+  if(!R){toast('Aucune opération trouvée dans ce fichier');return}
+  const main=R.accts.find(a=>/d[ée]p[oô]t|courant|ch[eè]que/i.test(a.name))||R.accts[0];
+  IMP={...R,acct:main,name:file.name};
+  pickMonth();buildRows();drawImport();openSheet();
+}
+function pickMonth(){
+  const months={};IMP.ops.filter(o=>o.acct===IMP.acct).forEach(o=>{const k=o.date.slice(0,7);months[k]=(months[k]||0)+1});
+  IMP.months=months;const want=mS(cur);
+  if(!months[IMP.month])IMP.month=months[want]?want:Object.keys(months).sort().pop();
+}
+const dayDiff=(a,b)=>Math.abs((new Date(a+'T12:00')-new Date(b+'T12:00'))/864e5);
+function buildRows(){
+  const I=IMP,seen=new Set(S.items.filter(i=>i.imp).map(i=>i.imp)),m=mI(I.month);
+  const fixed=S.items.filter(i=>i.freq==='fixed'&&occ(i,m));
+  const others=I.ops.filter(o=>o.acct!==I.acct),used=new Set();
+  const surname=(I.holder||'').split(' ').filter(w=>w.length>2)[0]||'';
+  I.rows=I.ops.filter(o=>o.acct===I.acct&&o.date.slice(0,7)===I.month).sort((a,b)=>a.date<b.date?-1:1).map(o=>{
+    const key=impKey(o),amt=Math.round(Math.abs(o.amount)*100)/100;
+    // virement entre tes comptes : même montant, sens opposé, sur un autre compte du fichier
+    let twinAcct=null;
+    const tw=others.find(x=>!used.has(x)&&Math.abs(Math.abs(x.amount)-amt)<0.005&&Math.sign(x.amount)!==Math.sign(o.amount)&&dayDiff(x.date,o.date)<=3);
+    if(tw){used.add(tw);twinAcct=tw.acct}
+    else{const no=(o.raw.match(/\d{8,}/)||[])[0];if(no)twinAcct=I.allAccts.find(a=>a!==I.acct&&a.no===no)||null}
+    if(twinAcct){
+      const name=potTitle(twinAcct.name),pot=S.pots.find(p=>p.name.trim().toLowerCase()===name.toLowerCase());
+      if(!pot&&isFinite(twinAcct.bal))(I.bals||(I.bals={}))[name.toLowerCase()]=twinAcct.bal;
+      return{key,kind:'save',date:o.date,raw:o.raw,amount:amt,withdraw:o.amount>0,pot:pot?pot.id:'new:'+name,label:o.amount>0?'Retrait':'Versement',cat:'',dup:seen.has(key),twin:'',self:false,on:!seen.has(key)};
+    }
+    const kind=o.amount<0?'out':'in',g=guess(o.raw,kind);
+    const self=!!surname&&/virement/i.test(o.raw)&&new RegExp('\\b(de|web|a|vers)\\s+((m|mme|mr)\\.?\\s+)?'+surname.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i').test(o.raw.replace(/\s+/g,' '));
+    const twin=fixed.find(f=>f.kind===kind&&Math.abs(f.amount-amt)<0.01);
+    return{key,kind,date:o.date,raw:o.raw,amount:amt,withdraw:false,pot:'',label:g.label,cat:g.cat,dup:seen.has(key),twin:twin?(twin.label||twin.cat):'',self,on:!seen.has(key)&&!twin&&!self};
+  });
+}
+function drawImport(){
+  const I=IMP,mm=Object.keys(I.months).sort();
+  const on=I.rows.filter(r=>r.on),n=on.length;
+  const tot=k=>on.filter(r=>r.kind===k).reduce((a,r)=>a+(r.kind==='save'&&r.withdraw?-r.amount:r.amount),0);
+  const mLabel=k=>{const i=mI(k);return MOIS[i%12]+' '+Math.floor(i/12)};
+  const newPots=[...new Set(I.rows.filter(r=>String(r.pot).startsWith('new:')).map(r=>r.pot))];
+  const potOpts=sel=>S.pots.map(p=>`<option value="${esc(p.id)}" ${p.id===sel?'selected':''}>${esc(p.name)}</option>`).join('')+newPots.map(v=>`<option value="${esc(v)}" ${v===sel?'selected':''}>${esc(v.slice(4))} (nouveau)</option>`).join('');
+  const kindSel=(r,i)=>`<select class="ikind" data-k="${i}" aria-label="Type"><option value="out" ${r.kind==='out'?'selected':''}>Dépense</option><option value="in" ${r.kind==='in'?'selected':''}>Recette</option><option value="save" ${r.kind==='save'?'selected':''}>Épargne</option></select>`;
+  sheet.innerHTML=`<div class="hd"><h2>Importer un relevé</h2><button type="button" class="btn" id="iClose">Annuler</button></div>
+  ${I.accts.length>1?`<label class="f">Compte à importer<select id="iAcct">${I.accts.map((a,k)=>`<option value="${k}" ${a===I.acct?'selected':''}>${esc(potTitle(a.name))}</option>`).join('')}</select></label>`:''}
+  <label class="f">Mois à importer<select id="iMonth">${mm.map(k=>`<option value="${k}" ${k===I.month?'selected':''}>${mLabel(k)} (${I.months[k]} opération${I.months[k]>1?'s':''})</option>`).join('')}</select></label>
+  <p class="note">Seules les opérations de ${mLabel(I.month)} sur ce compte seront ajoutées.${I.accts.length>1?' Les virements vers tes livrets sont reconnus et rangés en épargne.':''} Décoche ce que tu ne veux pas, change la catégorie si besoin.</p>
+  <div class="ihead"><span>${n} sélectionnée${n>1?'s':''} · <span class="a in">+ ${esc(eur(tot('in')))}</span> · <span class="a out">− ${esc(eur(tot('out')))}</span>${tot('save')?` · <span class="a sv">épargne ${esc(eur(tot('save')))}</span>`:''}</span><button type="button" class="lnk" id="iAll">${n?'Tout décocher':'Tout cocher'}</button></div>
+  <div class="ilist">${I.rows.map((r,i)=>`<div class="irow${r.on?'':' off'}">
+    <label class="ick"><input type="checkbox" data-i="${i}" ${r.on?'checked':''}><span class="sr">Garder</span></label>
+    <div class="ibody">
+      <div class="itop"><input class="ilab" data-l="${i}" value="${esc(r.label)}" maxlength="60" aria-label="Sous-dossier"><span class="a num ${r.kind==='save'?'sv':r.kind==='in'?'in':'out'}">${r.kind==='save'?(r.withdraw?'retrait ':''):r.kind==='in'?'+ ':'− '}${esc(eur(r.amount))}</span></div>
+      <div class="imid">${r.kind==='save'
+        ?`<select class="icat" data-p="${i}" aria-label="Compte épargne">${potOpts(r.pot)}</select>`
+        :`<select class="icat" data-c="${i}" aria-label="Catégorie">${(CATS[r.kind]||[]).map(c=>`<option ${c===r.cat?'selected':''}>${c}</option>`).join('')}</select>`}${kindSel(r,i)}</div>
+      <small>${new Date(r.date+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'})} · ${esc(r.raw)}</small>
+      ${r.dup?'<small class="warn">Déjà importée</small>':r.twin?`<small class="warn">Déjà comptée dans tes fixes : ${esc(r.twin)} ? Coche-la si ce n’est pas la même.</small>`:r.self?'<small class="warn">Virement entre tes comptes ? Coche-la seulement si c’est une vraie dépense ou recette.</small>':r.kind==='save'?`<small class="ok">${r.withdraw?'Argent revenu de ton livret':'Argent mis de côté sur ton livret'}</small>`:''}
+    </div></div>`).join('')||'<p class="note">Aucune opération ce mois-ci sur ce compte.</p>'}</div>
+  <div class="acts"><button type="button" class="btn pri" data-grow id="iGo" ${n?'':'disabled'}>Ajouter ${n} opération${n>1?'s':''}</button></div>`;
+  sheet.onsubmit=e=>e.preventDefault();
+  $('#iClose').onclick=()=>{IMP=null;closeSheet()};
+  const ia=$('#iAcct');if(ia)ia.onchange=()=>{I.acct=I.accts[+ia.value];pickMonth();buildRows();drawImport()};
+  $('#iMonth').onchange=e=>{I.month=e.target.value;buildRows();drawImport()};
+  $('#iAll').onclick=()=>{const v=!n;I.rows.forEach(r=>{if(!r.dup)r.on=v});drawImport()};
+  sheet.querySelectorAll('[data-i]').forEach(c=>c.onchange=()=>{I.rows[+c.dataset.i].on=c.checked;drawImport()});
+  sheet.querySelectorAll('[data-l]').forEach(c=>c.oninput=()=>{I.rows[+c.dataset.l].label=c.value});
+  sheet.querySelectorAll('[data-c]').forEach(c=>c.onchange=()=>{I.rows[+c.dataset.c].cat=c.value});
+  sheet.querySelectorAll('[data-p]').forEach(c=>c.onchange=()=>{I.rows[+c.dataset.p].pot=c.value});
+  sheet.querySelectorAll('[data-k]').forEach(c=>c.onchange=()=>{const r=I.rows[+c.dataset.k];r.kind=c.value;
+    if(r.kind==='save'){r.pot=r.pot||(S.pots[0]?S.pots[0].id:'new:Épargne');r.withdraw=false;if(!S.pots.length&&!String(r.pot).startsWith('new:'))r.pot='new:Épargne'}
+    else{const g=guess(r.raw,r.kind);r.cat=g.cat;if(/^(Versement|Retrait)$/.test(r.label))r.label=g.label}
+    drawImport()});
+  $('#iGo').onclick=doImport;
+}
+function doImport(){
+  const made={},newPots=[];
+  const potId=v=>{if(!String(v).startsWith('new:'))return v;const name=v.slice(4);
+    const ex=S.pots.find(p=>p.name.trim().toLowerCase()===name.toLowerCase());if(ex)return ex.id;
+    if(!made[name]){const p={id:newId(),name,initial:0,goal:0,rate:0};made[name]=p.id;newPots.push(p)}return made[name]};
+  const add=IMP.rows.filter(r=>r.on).map(r=>{
+    const base={id:newId(),kind:r.kind,freq:'once',amount:r.amount,label:r.label.trim(),note:'',date:r.date,every:1,end:'',imp:r.key};
+    if(r.kind==='save')return{...base,pot:potId(r.pot),withdraw:!!r.withdraw};
+    const same=r.label&&S.items.find(i=>i.kind===r.kind&&(i.label||'').trim().toLowerCase()===r.label.trim().toLowerCase());
+    return{...base,label:same?same.label.trim():base.label,cat:r.cat};
+  });
+  // solde de départ des nouveaux livrets : on part du solde indiqué par la banque
+  newPots.forEach(p=>{const bal=(IMP.bals||{})[p.name.toLowerCase()];
+    if(isFinite(bal)){const moved=add.filter(it=>it.kind==='save'&&it.pot===p.id&&it.date<=TODAY).reduce((a,it)=>a+(it.withdraw?-it.amount:it.amount),0);
+      p.initial=Math.round((bal-moved)*100)/100}
+    put('pots',p)});
+  add.forEach(it=>put('items',it));
+  const m=mI(IMP.month);IMP=null;closeSheet();cur=m;view='mois';render();
+  toast(add.length+' opération'+(add.length>1?'s':'')+' ajoutée'+(add.length>1?'s':''),()=>{add.forEach(it=>del('items',it.id));newPots.forEach(p=>del('pots',p.id))});
+}
+$('#impFile').onchange=e=>{const f=e.target.files[0];e.target.value='';onFile(f)};
+document.querySelectorAll('[data-imp]').forEach(b=>b.onclick=startImport);
+let unimpArm=false;
+$('#unimp').onclick=()=>{
+  const list=S.items.filter(i=>i.imp&&i.date.slice(0,7)===mS(cur));
+  if(!list.length){toast('Aucune opération importée pour '+MOIS[cur%12]);return}
+  if(!unimpArm){unimpArm=true;$('#unimp').textContent='Confirmer : supprimer '+list.length+' opération'+(list.length>1?'s':'');setTimeout(()=>{unimpArm=false;$('#unimp').textContent='Supprimer les opérations importées du mois affiché'},5000);return}
+  unimpArm=false;$('#unimp').textContent='Supprimer les opérations importées du mois affiché';
+  list.forEach(i=>del('items',i.id));toast(list.length+' opération'+(list.length>1?'s':'')+' supprimée'+(list.length>1?'s':''),()=>list.forEach(i=>put('items',i)));
+};
+
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!scrim.hidden)closeSheet()});
 render();
 }
